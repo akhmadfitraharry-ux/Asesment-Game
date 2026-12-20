@@ -54,6 +54,7 @@ pre{font-size:12px;white-space:pre-wrap;background:var(--in);padding:8px;border-
 .pj{flex:none;max-height:28vh;overflow:auto;background:#fff8dc;border:2px solid #fbbf24;border-radius:12px;padding:10px;font-size:13px;margin:6px 0}.pj button{margin-top:8px;padding:8px 18px;border:0;border-radius:10px;background:var(--ac);color:#fff;font-weight:700}
 tr.clk{cursor:pointer}.st-t{color:#15803d;font-weight:700}.st-r{color:#c2410c;font-weight:700}
 .ch{display:inline-block;width:36px;height:36px;border-radius:50%;margin:3px 4px;border:3px solid transparent;cursor:pointer}.ch.on{border-color:#f97316;transform:scale(1.15)}
+.ov .fg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.ov .fg button{margin:0;width:100%;padding:9px 2px;font-size:13px}.fol .fh{cursor:pointer;user-select:none}
 </style></head><body>
 <div id="app">
 <div id="net" style="display:none;background:#fecaca;color:#7f1d1d;border-radius:10px;padding:6px 10px;font-size:12px;font-weight:700;margin-bottom:6px">📡 Menunggu sinyal... jawabanmu dikirim otomatis begitu tersambung.</div>
@@ -80,7 +81,7 @@ const CF=window.CFG||{};let tok=null;
 /* ===== Supabase (REST) ===== */
 async function api(p,o={}){
  if(!CF.URL||/XXXX/.test(CF.URL))throw new Error("config.js belum diisi (URL dan KEY Supabase).");
- const r=await fetch(CF.URL+p,{...o,headers:{apikey:CF.KEY,...((tok||/^eyJ/.test(CF.KEY))?{Authorization:"Bearer "+(tok||CF.KEY)}:{}),"Content-Type":"application/json",...(o.headers||{})}});
+ let r;try{r=await fetch(CF.URL+p,{...o,headers:{apikey:CF.KEY,...((tok||/^eyJ/.test(CF.KEY))?{Authorization:"Bearer "+(tok||CF.KEY)}:{}),"Content-Type":"application/json",...(o.headers||{})}});}catch(e){const er=new Error("Tidak bisa terhubung ke server. Periksa internet. Jika internet normal, kemungkinan proyek Supabase sedang dijeda (paused): buka dashboard Supabase lalu klik Restore.");er.net=true;throw er;}
  const t=await r.text();let j=null;try{j=t?JSON.parse(t):null;}catch(e){}
  if(!r.ok)throw new Error((j&&(j.message||j.msg||j.error_description))||"Gagal ("+r.status+")");
  return j;
@@ -187,7 +188,7 @@ async function finish(){
  const t=lives<=0?"💔 Nyawa habis!":"🎉 Selesai! Kerja bagus!";
  overlay(`<div class="ctr"><div style="font-size:56px">${lives<=0?"💪":"🏆"}</div><h1>${t}</h1><b>${esc(S.nama)}</b><div class="sub">${esc(S.mapel)}</div>
  ${bd.length?`<div style="margin:8px 0">${bd.map(k=>`<span class="pill" title="${BADGES[k][2]}" style="margin:2px;font-size:13px">${BADGES[k][0]} ${BADGES[k][1]}</span>`).join("")}</div>`:""}
- <p style="font-size:14px">${r?"Jawabanmu sudah tersimpan.<br>Nilai akan disampaikan oleh gurumu.":"⚠️ Koneksi bermasalah, jawabanmu belum terkirim. Buka lagi dengan token dan nama yang sama untuk mengirim ulang."}</p>
+ <p style="font-size:14px">${r?"Jawabanmu sudah tersimpan.<br>Nilai akan disampaikan oleh gurumu.<br><small>Jika ada ulangan remedial, buka lagi dengan token yang sama.</small>":"⚠️ Koneksi bermasalah, jawabanmu belum terkirim. Buka lagi dengan token dan nama yang sama untuk mengirim ulang."}</p>
  <button onclick="home()">Selesai</button><div class="sub" style="margin-top:12px">Design by Akhmad Fitra Harry, S.Pd</div></div>`);
 }
 function tick(dt){
@@ -236,11 +237,48 @@ document.querySelectorAll(".dp button").forEach(b=>{
  b.addEventListener("pointerdown",on);["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,off));
 });
 /* ===== Panel guru ===== */
+function lupaSandi(){
+ const e0=(($("g_e")&&$("g_e").value)||"").trim();
+ overlay(`<h1>🔐 Lupa kata sandi</h1><div class="sub">Kami kirim tautan untuk membuat kata sandi baru ke email gurumu.</div>
+ <label>Email akun guru</label><input id="l_e" type="email" value="${esc(e0)}" autocomplete="username">
+ <div class="err" id="l_err"></div><div class="ctr"><button onclick="kirimReset()">Kirim tautan reset</button><br><button class="s m" onclick="guru()">← Kembali</button></div>
+ <div class="sub" style="margin-top:10px">Cek juga folder Spam. Kirim sekali saja lalu tunggu beberapa menit, karena pengiriman email dibatasi.</div>`);
+}
+async function kirimReset(){
+ const e=$("l_e").value.trim(),er=$("l_err");if(!e){er.textContent="Isi email dulu.";return;}
+ er.style.color="";er.textContent="Mengirim...";
+ try{await api("/auth/v1/recover?redirect_to="+encodeURIComponent(location.origin+location.pathname),{method:"POST",body:JSON.stringify({email:e})});
+  er.style.color="var(--ok)";er.textContent="✅ Tautan dikirim ke "+e+". Buka email lalu ketuk tautannya.";}
+ catch(x){er.style.color="";er.textContent=x.message;}
+}
+function togPw2(){const a=$("n_p1"),b=$("n_p2"),h=a.type==="password";a.type=b.type=h?"text":"password";$("n_eye").textContent=h?"🙈":"👁";}
+function sandiBaru(login){
+ overlay(`<h1>🔐 ${login?"Ganti":"Buat"} kata sandi</h1><div class="sub">${login?"Masukkan kata sandi baru.":"Tautan valid. Buat kata sandi baru untuk akun gurumu."}</div>
+ <label>Kata sandi baru (minimal 8 karakter)</label><div style="position:relative"><input id="n_p1" type="password" autocomplete="new-password" style="padding-right:52px"><button type="button" id="n_eye" onclick="togPw2()" aria-label="Tampilkan kata sandi" style="position:absolute;right:4px;top:6px;margin:0;padding:6px 10px;box-shadow:none;background:transparent;color:var(--tx);border:0;font-size:20px">👁</button></div>
+ <label>Ulangi kata sandi baru</label><input id="n_p2" type="password" autocomplete="new-password" onkeydown="if(event.key==='Enter')simpanSandi(${login?"true":"false"})">
+ <div class="err" id="n_err"></div><div class="ctr"><button onclick="simpanSandi(${login?"true":"false"})">Simpan kata sandi</button>${login?'<br><button class="s m" onclick="adm()">← Batal</button>':""}</div>`);
+}
+async function simpanSandi(login){
+ const a=$("n_p1").value,b=$("n_p2").value,er=$("n_err");
+ if(a.length<8){er.textContent="Minimal 8 karakter.";return;}
+ if(a!==b){er.textContent="Kedua kata sandi tidak sama.";return;}
+ er.textContent="Menyimpan...";
+ try{await api("/auth/v1/user",{method:"PUT",body:JSON.stringify({password:a})});alert("Kata sandi berhasil diganti.");if(login)adm();else{KL=null;window._pick=false;kelasList();}}
+ catch(e){er.textContent=e.message;}
+}
+function cekPulih(){
+ const h=location.hash.replace(/^#/,"");if(!h)return false;
+ const q=new URLSearchParams(h);
+ if(q.get("error")){history.replaceState(null,"",location.pathname+location.search);guru(q.get("error_code")==="otp_expired"?"Tautan reset sudah kedaluwarsa atau sudah dipakai. Minta tautan baru lewat Lupa kata sandi.":(q.get("error_description")||"Tautan tidak valid."));return true;}
+ if(q.get("type")==="recovery"&&q.get("access_token")){tok=q.get("access_token");history.replaceState(null,"",location.pathname+location.search);sandiBaru(false);return true;}
+ return false;
+}
+function togPw(){const e=$("g_p"),h=e.type==="password";e.type=h?"text":"password";$("g_eye").textContent=h?"🙈":"👁";}
 function guru(err){
  if(tok)return KL?adm():kelasList();
  overlay(`<h1>🔑 Masuk Guru</h1><div class="sub">Akun dibuat di Supabase: Authentication > Users</div>
- <label>Email</label><input id="g_e" type="email" autocomplete="username"><label>Kata sandi</label><input id="g_p" type="password" autocomplete="current-password">
- <div class="err">${esc(err)}</div><div class="ctr"><button onclick="login()">Masuk</button><br><button class="s m" onclick="home()">← Kembali</button></div>`);
+ <label>Email</label><input id="g_e" type="email" autocomplete="username"><label>Kata sandi</label><div style="position:relative"><input id="g_p" type="password" autocomplete="current-password" style="padding-right:52px" onkeydown="if(event.key==='Enter')login()"><button type="button" id="g_eye" onclick="togPw()" aria-label="Tampilkan kata sandi" style="position:absolute;right:4px;top:6px;margin:0;padding:6px 10px;box-shadow:none;background:transparent;color:var(--tx);border:0;font-size:20px">👁</button></div>
+ <div class="err">${esc(err)}</div><div class="ctr"><button onclick="login()">Masuk</button><br><button class="s m" onclick="lupaSandi()">Lupa kata sandi?</button><button class="s m" onclick="home()">← Kembali</button></div>`);
 }
 async function login(){
  try{const j=await api("/auth/v1/token?grant_type=password",{method:"POST",body:JSON.stringify({email:$("g_e").value.trim(),password:$("g_p").value})});tok=j.access_token;KL=null;window._pick=false;kelasList();}
@@ -248,15 +286,24 @@ async function login(){
 }
 const T=async f=>{try{await f();}catch(e){if(/jwt|expired/i.test(e.message)){tok=null;guru("Sesi habis, masuk lagi.");}else KL?adm(e.message):kelasList(e.message);}};
 const back=`<div class="ctr"><button class="s" onclick="vMapel()">← Kembali</button></div>`;
+const OPEN=new Set();
+function togFol(id){const b=$("fb_"+id),o=b.style.display==="none";b.style.display=o?"block":"none";$("fi_"+id).textContent=o?"📂":"📁";o?OPEN.add(id):OPEN.delete(id);}
+function allFol(o){document.querySelectorAll("[data-fol]").forEach(c=>{const id=c.dataset.fol;$("fb_"+id).style.display=o?"block":"none";$("fi_"+id).textContent=o?"📂":"📁";o?OPEN.add(id):OPEN.delete(id);});}
+function cariFol(q){q=q.trim().toLowerCase();document.querySelectorAll("[data-fol]").forEach(c=>{c.style.display=!q||c.dataset.n.includes(q)?"":"none";});}
 function vMapel(err){T(async()=>{
  busy("Memuat...");
  const L=await db.sel("mapel","select=*,soal(count),token(count)&kelas_id=eq."+KL+"&order=created_at");
  overlay(`<h1>Mata pelajaran &amp; soal</h1><div class="sub">Setiap mapel punya soal, token, dan jadwal sendiri.</div>
  <input id="n_m" placeholder="Nama mata pelajaran baru"><button onclick="addMapel()">+ Tambah mapel</button><div class="err">${esc(err)}</div>
- ${L.map(m=>`<div class="card"><div class="top"><b>${esc(m.nama)} <a style="cursor:pointer;font-size:14px" onclick="vJadwal('${m.id}')">✏️</a></b><span class="pill ${m.aktif?"":"x"}">${m.aktif?"Dibuka":"Ditutup"}</span></div>
- <div class="sub l">${m.soal[0].count} soal · ${m.token[0].count} token · ❤️ ${m.nyawa>0?m.nyawa+" nyawa":"tanpa batas"}</div>
- <div class="sub l">Buka: ${fd(m.buka,"kapan saja")} · Tutup: ${fd(m.tutup,"tidak dibatasi")}</div>
- <button class="m" onclick="vSoal('${m.id}')">✏️ Soal</button><button class="m s" onclick="vJadwal('${m.id}')">⚙ Atur</button><button class="m s" onclick="vToken('${m.id}')">🎫 Token</button><button class="m s" onclick="vHasil('${m.id}')">📊 Hasil</button><button class="m s" onclick="hapus('${m.id}')">🗑️</button></div>`).join("")}
+ ${L.length>1?`<input id="c_m" placeholder="🔎 Cari mata pelajaran..." oninput="cariFol(this.value)" style="margin-top:6px"><div class="ctr"><button class="m s" onclick="allFol(true)">📂 Buka semua</button><button class="m s" onclick="allFol(false)">📁 Tutup semua</button></div>`:""}
+ ${L.map(m=>{const o=OPEN.has(m.id);return `<div class="card fol" data-fol="${m.id}" data-n="${esc(m.nama.toLowerCase())}">
+  <div class="top fh" onclick="togFol('${m.id}')"><b><span id="fi_${m.id}">${o?"📂":"📁"}</span> ${esc(m.nama)} <a style="cursor:pointer;font-size:14px" onclick="event.stopPropagation();vJadwal('${m.id}')">✏️</a></b><span class="pill ${m.aktif?"":"x"}">${m.aktif?"Dibuka":"Ditutup"}</span></div>
+  <div class="sub l">${m.soal[0].count} soal · ${m.token[0].count} token · ❤️ ${m.nyawa>0?m.nyawa+" nyawa":"tanpa batas"}</div>
+  <div id="fb_${m.id}" style="display:${o?"block":"none"}">
+   <div class="sub l">Buka: ${fd(m.buka,"kapan saja")} · Tutup: ${fd(m.tutup,"tidak dibatasi")}</div>
+   <div class="fg"><button onclick="vSoal('${m.id}')">✏️ Soal</button><button class="s" onclick="vToken('${m.id}')">🎫 Token</button><button class="s" onclick="X(()=>kartu('${m.id}'))">🪪 Cetak token</button>
+   <button class="s" onclick="vHasil('${m.id}')">📊 Hasil</button><button class="s" onclick="vJadwal('${m.id}')">⚙ Atur</button><button class="s" onclick="hapus('${m.id}')">🗑️ Hapus</button></div>
+  </div></div>`;}).join("")}
  <div class="ctr"><button class="s" onclick="adm()">← Dasbor</button></div>`);
 });}
 function addMapel(){const n=$("n_m").value.trim();if(!n)return;T(async()=>{await db.ins("mapel",[{nama:n,kelas_id:KL}]);vMapel();});}
@@ -407,6 +454,8 @@ function vJadwal(id){T(async()=>{
  <div class="sub l">Jika aktif, siswa bisa ke Pos Tugas di arena dan mengerjakan tugas untuk menambah nyawa. Buat tugasnya lewat Soal › 🎁 Tambah tugas. Hanya berlaku jika nyawa dibatasi.</div>
  <label>🎲 Jumlah soal per siswa</label><input id="j_jt" type="number" min="0" value="${m.jumlah_tampil||0}">
  <div class="sub l">0 = semua soal. Isi lebih kecil dari jumlah soal di bank agar tiap siswa mendapat kumpulan soal acak yang berbeda.</div>
+ <label>🔁 Remedial otomatis (jumlah kesempatan)</label><input id="j_rm" type="number" min="0" inputmode="numeric" value="${m.maks_remedial==null?1:m.maks_remedial}">
+ <div class="sub l">Siswa dengan nilai di bawah KKM otomatis bisa mengulang soal yang belum benar memakai token yang sama, tanpa perlu direset guru. Siswa yang mencapai KKM tidak bisa mengulang. Isi 0 untuk menonaktifkan.</div>
  <label>⚖️ Bobot soal</label><select id="j_w"><option value="true" ${m.bobot_sama!==false?"selected":""}>Sama rata (otomatis)</option><option value="false" ${m.bobot_sama===false?"selected":""}>Atur per soal</option></select>
  <div class="sub l">Sama rata: semua soal bernilai sama, tidak perlu mengisi bobot satu per satu.</div>
  <label>🎯 KKM (batas nilai tuntas)</label><input id="j_k" type="number" min="0" max="100" value="${m.kkm==null?70:m.kkm}">
@@ -414,7 +463,7 @@ function vJadwal(id){T(async()=>{
  <div class="ctr"><button onclick="saveJ('${id}')">Simpan</button></div>`);
 });}
 function saveJ(id){const nm=$("j_nm").value.trim();if(!nm)return alert("Nama mapel tidak boleh kosong.");const b=$("j_b").value,t=$("j_t").value,n=Math.max(0,Math.min(9999,parseInt($("j_n").value,10)||0));
- T(async()=>{await db.upd("mapel","id=eq."+id,{nama:nm,tema:$("j_tm").value,latihan_aktif:$("j_lt").value==="true",tugas_aktif:$("j_tg").value==="true",maks_tambah:Math.max(0,Math.min(9999,parseInt($("j_mt").value,10)||0)),jumlah_tampil:Math.max(0,parseInt($("j_jt").value,10)||0),aktif:$("j_a").value==="true",buka:b?new Date(b).toISOString():null,tutup:t?new Date(t).toISOString():null,nyawa:n,kkm:Math.max(0,Math.min(100,parseInt($("j_k").value,10)||0)),bobot_sama:$("j_w").value==="true"});vMapel();});}
+ T(async()=>{await db.upd("mapel","id=eq."+id,{nama:nm,maks_remedial:Math.max(0,Math.min(99,parseInt($("j_rm").value,10)||0)),tema:$("j_tm").value,latihan_aktif:$("j_lt").value==="true",tugas_aktif:$("j_tg").value==="true",maks_tambah:Math.max(0,Math.min(9999,parseInt($("j_mt").value,10)||0)),jumlah_tampil:Math.max(0,parseInt($("j_jt").value,10)||0),aktif:$("j_a").value==="true",buka:b?new Date(b).toISOString():null,tutup:t?new Date(t).toISOString():null,nyawa:n,kkm:Math.max(0,Math.min(100,parseInt($("j_k").value,10)||0)),bobot_sama:$("j_w").value==="true"});vMapel();});}
 function vToken(id){T(async()=>{
  const [m]=await db.sel("mapel","id=eq."+id),L=await db.sel("token","mapel_id=eq."+id+"&select=kode,pemilik,dipakai"),R=await all("siswa","select=nama&kelas_id=eq."+KL+"&order=nama");
  const has=new Set(L.map(x=>(x.pemilik||"").toLowerCase())),baru=R.filter(x=>!has.has(x.nama.toLowerCase()));
@@ -424,6 +473,7 @@ function vToken(id){T(async()=>{
  <div class="sub l">Satu token untuk tiap siswa di daftar kelas, dan namanya tercetak di kartu. Token hanya bisa dipakai oleh pemiliknya. ${R.length?`Ada <b>${baru.length}</b> siswa yang belum punya token.`:"Daftar siswa kelas masih kosong. Isi dulu lewat Daftar siswa di dasbor."}</div>
  <button class="m" ${baru.length?"":"disabled"} onclick="mkTokenNama('${id}')">👥 Buat token untuk ${baru.length} siswa</button></div>
  <div class="card"><b style="font-size:14px">🎫 Token tanpa nama</b><label>Jumlah token</label><input id="k_n" type="number" min="1" value="10"><button class="m" onclick="mkToken('${id}')">Buat token</button></div>
+ <div class="ctr"><button class="m" onclick="X(()=>kartu('${id}',false))">🪪 Cetak token</button><button class="m s" onclick="X(()=>kartu('${id}',true))">🪪 Cetak yang belum dipakai</button></div>
  <div class="ctr"><button class="m s" onclick="delTk('${id}')">Hapus semua token</button></div>${back}`);
 });}
 function mkToken(id){
@@ -478,7 +528,7 @@ async function adm(err){
  dash(err);
 }
 function dash(err){
- overlay(`<h1>Dasbor Guru</h1><div class="ctr"><span class="pill" style="font-size:14px">Kode kelas: <b style="letter-spacing:2px">${esc(KLO.kode)}</b></span><br><button class="m s" onclick="copy(KLO.kode)">📋 Salin kode</button><button class="m s" onclick="gantiKelas()">🏫 Ganti kelas</button></div>${bkInfo()}<div class="sub">${esc([DATA.cfg.sekolah,DATA.cfg.kelas,DATA.cfg.tahun].filter(Boolean).join(" • "))}</div>
+ overlay(`<h1>Dasbor Guru</h1><div class="ctr"><span class="pill" style="font-size:14px">Kode kelas: <b style="letter-spacing:2px">${esc(KLO.kode)}</b></span><br><button class="m s" onclick="copy(KLO.kode)">📋 Salin kode</button><button class="m s" onclick="gantiKelas()">🏫 Ganti kelas</button><button class="m s" onclick="sandiBaru(true)">🔑 Ganti sandi</button></div>${bkInfo()}<div class="sub">${esc([DATA.cfg.sekolah,DATA.cfg.kelas,DATA.cfg.tahun].filter(Boolean).join(" • "))}</div>
  <div class="card" style="margin:8px 0;border-style:dashed">${DATA.live.length?`<b style="font-size:13px">Sedang mengerjakan (${DATA.live.length})</b>`+DATA.live.map(x=>`<div class="it"><span>${esc(x.nama)} <small>· ${esc(x.mapel&&x.mapel.nama)}</small><br><small>Soal ${x.terjawab||0}/${x.jumlah||0}${x.keluar?` · <b style="color:var(--no)">keluar halaman ${x.keluar}×</b>`:""}</small></span><button class="m s" onclick="doReset('${x.kode}')">↺ Reset</button></div>`).join(""):`<div class="sub" style="margin:0">Belum ada siswa yang sedang mengerjakan.</div>`}</div>
  <div class="g2"><button onclick="vMapel()">📚 Mapel &amp; Soal</button><button class="s" onclick="vSiswa()">👥 Daftar siswa</button><button class="s" onclick="vBackup()">💾 Cadangan</button><button class="s" onclick="vCfg()">⚙ Pengaturan kelas</button></div>
  <select id="d_m" onchange="DM=this.value;dash()"><option value="">Semua mata pelajaran</option>${DATA.m.map(m=>`<option value="${m.id}" ${DM===m.id?"selected":""}>${esc(m.nama)}</option>`).join("")}</select>
@@ -522,11 +572,11 @@ function kartuPick(){T(async()=>{
  ${L.map(m=>`<div class="it"><span><b>${esc(m.nama)}</b><br><small>${m.token[0].count} token</small></span><button class="m" onclick="X(()=>kartu('${m.id}'))">🪪 Cetak</button></div>`).join("")||"<div class='sub'>Belum ada mapel.</div>"}
  <div class="ctr"><button class="s" onclick="adm()">← Dasbor</button></div>`);
 });}
-async function kartu(mid){
- const uo=$("k_u")&&$("k_u").checked;await need("pdf");
- const mp=(DATA.m.find(x=>x.id===mid)||{}).nama||"";
+async function kartu(mid,baru){
+ const uo=baru!=null?baru:!!($("k_u")&&$("k_u").checked);await need("pdf");
+ const mp=(DATA.m.find(x=>x.id===mid)||{}).nama||((await db.sel("mapel","id=eq."+mid+"&select=nama"))[0]||{}).nama||"";
  const L=await all("token","select=kode,pemilik&mapel_id=eq."+mid+(uo?"&dipakai=eq.false":"")+"&order=pemilik,kode");
- if(!L.length)return alert("Tidak ada token untuk dicetak.");
+ if(!L.length)return alert(uo?"Tidak ada token yang belum dipakai.":"Belum ada token untuk dicetak. Buat dulu lewat tombol 🎫 Token.");
  const d=new window.jspdf.jsPDF(),link=linkSiswa(),sek=[DATA.cfg.sekolah,DATA.cfg.kelas].filter(Boolean).join(" • ");
  L.forEach((t,n)=>{if(n&&n%10===0)d.addPage();const k=n%10,x=10+(k%2)*95,y=10+Math.floor(k/2)*55;
   d.rect(x,y,90,50);d.setFontSize(8);d.text(sek,x+4,y+7);d.setFontSize(13);d.text(t.pemilik||"Nama: ...............",x+4,y+17);
@@ -552,8 +602,8 @@ function vBackup(){overlay(`<h1>💾 Cadangan</h1><div class="sub">Simpan semua 
  <div class="ctr"><button class="s m" onclick="X(rs)">Pulihkan</button></div><div class="ctr"><button class="s" onclick="adm()">← Dasbor</button></div>`);}
 function resetKode(){const k=$("d_r").value.trim().toUpperCase();if(!k)return;
  T(async()=>{if(!(await db.sel("token","kode=eq."+k+"&select=kode")).length)return alert("Token tidak ditemukan.");
- await db.del("jawaban","kode=eq."+k);await db.del("hasil","kode=eq."+k);await db.upd("token","kode=eq."+k,{dipakai:false,selesai:false,nama:null,jumlah:0,urutan:null,terjawab:0,keluar:0,remedial_soal:null});alert("Token "+k+" direset.");adm();});}
-async function ulangKode(ks){for(let n=0;n<ks.length;n+=40){const L="("+ks.slice(n,n+40).join(",")+")";await db.del("jawaban","kode=in."+L);await db.upd("token","kode=in."+L,{dipakai:false,selesai:false,nama:null,jumlah:0,urutan:null,terjawab:0,keluar:0,remedial_soal:null});}}
+ await db.del("jawaban","kode=eq."+k);await db.del("hasil","kode=eq."+k);await db.upd("token","kode=eq."+k,{dipakai:false,selesai:false,nama:null,jumlah:0,urutan:null,terjawab:0,keluar:0,remedial_soal:null,remedial_ke:0});alert("Token "+k+" direset.");adm();});}
+async function ulangKode(ks){for(let n=0;n<ks.length;n+=40){const L="("+ks.slice(n,n+40).join(",")+")";await db.del("jawaban","kode=in."+L);await db.upd("token","kode=in."+L,{dipakai:false,selesai:false,nama:null,jumlah:0,urutan:null,terjawab:0,keluar:0,remedial_soal:null,remedial_ke:0});}}
 function ulangToken(k){const x=DATA.h.find(h=>h.kode===k)||{};
  if(confirm("Izinkan "+(x.nama||k)+" mengulang? Jawaban sebelumnya dihapus, tetapi nilai lama tetap tersimpan sampai siswa menyelesaikan ulangan baru."))
   T(async()=>{await ulangKode([k]);adm();});}
@@ -562,8 +612,8 @@ function ulangSemua(){const R=rowsF();if(!R.length)return alert("Tidak ada siswa
   T(async()=>{await ulangKode(R.map(x=>x.kode));alert(R.length+" siswa bisa mengulang.");adm();});}
 function resetHasil(k){const x=DATA.h.find(h=>h.kode===k)||{};
  if(confirm("Reset token milik "+(x.nama||k)+"? Nilai dan jawabannya dihapus, lalu siswa bisa mengerjakan ulang."))
-  T(async()=>{await db.del("jawaban","kode=eq."+k);await db.del("hasil","kode=eq."+k);await db.upd("token","kode=eq."+k,{dipakai:false,selesai:false,nama:null,jumlah:0,urutan:null,terjawab:0,keluar:0,remedial_soal:null});adm();});}
-function doReset(k){if(confirm("Reset agar siswa ini bisa mengulang?"))T(async()=>{await db.del("jawaban","kode=eq."+k);await db.del("hasil","kode=eq."+k);await db.upd("token","kode=eq."+k,{dipakai:false,selesai:false,nama:null,jumlah:0,urutan:null,terjawab:0,keluar:0,remedial_soal:null});adm();});}
+  T(async()=>{await db.del("jawaban","kode=eq."+k);await db.del("hasil","kode=eq."+k);await db.upd("token","kode=eq."+k,{dipakai:false,selesai:false,nama:null,jumlah:0,urutan:null,terjawab:0,keluar:0,remedial_soal:null,remedial_ke:0});adm();});}
+function doReset(k){if(confirm("Reset agar siswa ini bisa mengulang?"))T(async()=>{await db.del("jawaban","kode=eq."+k);await db.del("hasil","kode=eq."+k);await db.upd("token","kode=eq."+k,{dipakai:false,selesai:false,nama:null,jumlah:0,urutan:null,terjawab:0,keluar:0,remedial_soal:null,remedial_ke:0});adm();});}
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 /* ===== Efek suara/getar, karakter, anti-curang, soal isian ===== */
 let SUARA=(()=>{try{return localStorage.getItem("suara")!=="0";}catch(e){return true;}})();
@@ -659,7 +709,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function showNet(b){const e=$("net");if(e)e.style.display=b?"block":"none";}
 addEventListener("offline",()=>showNet(true));addEventListener("online",()=>showNet(false));
 async function rpcR(f,a,n){n=n==null?5:n;let er;
- for(let t=0;t<=n;t++){try{const r=await rpc(f,a);showNet(false);return r;}catch(e){er=e;if(!(e instanceof TypeError))throw e;showNet(true);await sleep(1200*(t+1));}}
+ for(let t=0;t<=n;t++){try{const r=await rpc(f,a);showNet(false);return r;}catch(e){er=e;if(!(e instanceof TypeError||e.net))throw e;showNet(true);await sleep(1200*(t+1));}}
  throw er;}
 const pvBanner=(t,f)=>{$("pvb").innerHTML=t+` <button onclick="${f}" style="border:0;border-radius:8px;padding:4px 10px;font-weight:700">Keluar</button>`;};
 /* --- Mode latihan --- */
@@ -768,5 +818,5 @@ function zona(){
  });
 }
 addEventListener("resize",fit);if(window.ResizeObserver)new ResizeObserver(fit).observe($("cw"));fit();
-home();requestAnimationFrame(loop);
+if(!cekPulih())home();requestAnimationFrame(loop);
 </script></body></html>
