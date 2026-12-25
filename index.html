@@ -54,7 +54,10 @@ pre{font-size:12px;white-space:pre-wrap;background:var(--in);padding:8px;border-
 .pj{flex:none;max-height:28vh;overflow:auto;background:#fff8dc;border:2px solid #fbbf24;border-radius:12px;padding:10px;font-size:13px;margin:6px 0}.pj button{margin-top:8px;padding:8px 18px;border:0;border-radius:10px;background:var(--ac);color:#fff;font-weight:700}
 tr.clk{cursor:pointer}.st-t{color:#15803d;font-weight:700}.st-r{color:#c2410c;font-weight:700}
 .ch{display:inline-block;width:36px;height:36px;border-radius:50%;margin:3px 4px;border:3px solid transparent;cursor:pointer}.ch.on{border-color:#f97316;transform:scale(1.15)}
-.ov .fg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.ov .fg button{margin:0;width:100%;padding:9px 2px;font-size:13px}.fol .fh{cursor:pointer;user-select:none}
+.ov .fg{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:8px}.ov .fg button{margin:0;width:100%;padding:9px 2px;font-size:13px}.fol .fh{cursor:pointer;user-select:none}
+.panel{background:#e8eef7;border:2px solid #d5deec;border-radius:16px;padding:14px;margin-top:14px}
+.pb{display:flex;flex-direction:column;align-items:flex-start}.pb button{margin-top:10px}
+.sf{display:flex;align-items:center;gap:8px;border:2px solid var(--bd);border-radius:12px;padding:10px 12px;margin-top:8px;cursor:pointer;font-size:15px}.sf b{flex:1;font-weight:600}.sf small{opacity:.7}.sf .op{opacity:.7;font-size:13px}.sf.nw{border-style:dashed;opacity:.85}
 </style></head><body>
 <div id="app">
 <div id="net" style="display:none;background:#fecaca;color:#7f1d1d;border-radius:10px;padding:6px 10px;font-size:12px;font-weight:700;margin-bottom:6px">📡 Menunggu sinyal... jawabanmu dikirim otomatis begitu tersambung.</div>
@@ -286,52 +289,22 @@ async function login(){
 }
 const T=async f=>{try{await f();}catch(e){if(/jwt|expired/i.test(e.message)){tok=null;guru("Sesi habis, masuk lagi.");}else KL?adm(e.message):kelasList(e.message);}};
 const back=`<div class="ctr"><button class="s" onclick="vMapel()">← Kembali</button></div>`;
-const OPEN=new Set();
-function togFol(id){const b=$("fb_"+id),o=b.style.display==="none";b.style.display=o?"block":"none";$("fi_"+id).textContent=o?"📂":"📁";o?OPEN.add(id):OPEN.delete(id);}
-function allFol(o){document.querySelectorAll("[data-fol]").forEach(c=>{const id=c.dataset.fol;$("fb_"+id).style.display=o?"block":"none";$("fi_"+id).textContent=o?"📂":"📁";o?OPEN.add(id):OPEN.delete(id);});}
-function cariFol(q){q=q.trim().toLowerCase();document.querySelectorAll("[data-fol]").forEach(c=>{c.style.display=!q||c.dataset.n.includes(q)?"":"none";});}
-function vMapel(err){T(async()=>{
- busy("Memuat...");
- const L=await db.sel("mapel","select=*,soal(count),token(count)&kelas_id=eq."+KL+"&order=created_at");
- overlay(`<h1>Mata pelajaran &amp; soal</h1><div class="sub">Setiap mapel punya soal, token, dan jadwal sendiri.</div>
- <input id="n_m" placeholder="Nama mata pelajaran baru"><button onclick="addMapel()">+ Tambah mapel</button><div class="err">${esc(err)}</div>
- ${L.length>1?`<input id="c_m" placeholder="🔎 Cari mata pelajaran..." oninput="cariFol(this.value)" style="margin-top:6px"><div class="ctr"><button class="m s" onclick="allFol(true)">📂 Buka semua</button><button class="m s" onclick="allFol(false)">📁 Tutup semua</button></div>`:""}
- ${L.map(m=>{const o=OPEN.has(m.id);return `<div class="card fol" data-fol="${m.id}" data-n="${esc(m.nama.toLowerCase())}">
-  <div class="top fh" onclick="togFol('${m.id}')"><b><span id="fi_${m.id}">${o?"📂":"📁"}</span> ${esc(m.nama)} <a style="cursor:pointer;font-size:14px" onclick="event.stopPropagation();vJadwal('${m.id}')">✏️</a></b><span class="pill ${m.aktif?"":"x"}">${m.aktif?"Dibuka":"Ditutup"}</span></div>
-  <div class="sub l">${m.soal[0].count} soal · ${m.token[0].count} token · ❤️ ${m.nyawa>0?m.nyawa+" nyawa":"tanpa batas"}</div>
-  <div id="fb_${m.id}" style="display:${o?"block":"none"}">
-   <div class="sub l">Buka: ${fd(m.buka,"kapan saja")} · Tutup: ${fd(m.tutup,"tidak dibatasi")}</div>
-   <div class="fg"><button onclick="vSoal('${m.id}')">✏️ Soal</button><button class="s" onclick="vToken('${m.id}')">🎫 Token</button><button class="s" onclick="X(()=>kartu('${m.id}'))">🪪 Cetak token</button>
-   <button class="s" onclick="vHasil('${m.id}')">📊 Hasil</button><button class="s" onclick="vJadwal('${m.id}')">⚙ Atur</button><button class="s" onclick="hapus('${m.id}')">🗑️ Hapus</button></div>
-  </div></div>`;}).join("")}
- <div class="ctr"><button class="s" onclick="adm()">← Dasbor</button></div>`);
-});}
 function addMapel(){const n=$("n_m").value.trim();if(!n)return;T(async()=>{await db.ins("mapel",[{nama:n,kelas_id:KL}]);vMapel();});}
 function hapus(id){if(confirm("Hapus mapel beserta soal, token, dan hasilnya?"))T(async()=>{await db.del("mapel","id=eq."+id);vMapel();});}
 /* ===== Soal: daftar, form, impor ===== */
 const hdr=(t,b)=>`<div class="hd"><button class="s m" onclick="${b}">‹ Kembali</button><h1>${t}</h1><button class="s m" onclick="home()">✕ Tutup</button></div>`;
 function readImg(file,max=800){return new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);ok(c.toDataURL("image/jpeg",.7));};im.onerror=()=>no(new Error("Gambar tidak terbaca."));im.src=fr.result;};fr.readAsDataURL(file);});}
-function vSoal(id){T(async()=>{
- const [m]=await db.sel("mapel","id=eq."+id),L0=await db.sel("soal","mapel_id=eq."+id+"&order=created_at&select=id,tanya,kunci,bobot,tipe,a,untuk");
- const L=L0.filter(x=>x.untuk!=="tugas"),TL=L0.filter(x=>x.untuk==="tugas"),bs=m.bobot_sama!==false,TT=m.jumlah_tampil>0?Math.min(m.jumlah_tampil,L.length):L.length;
- overlay(`${hdr("Soal: "+esc(m.nama),"vMapel()")}
- <button onclick="vForm('${id}')">+ Tambah soal</button>
- <button class="s" style="width:100%" onclick="vImpor('${id}')">📥 Impor dari berkas Word, PDF, foto</button>
- <button class="s" style="width:100%" onclick="preview('${id}')">▶ Coba soal (pratinjau)</button>
- <button class="s" style="width:100%" onclick="vForm('${id}','','tugas')">🎁 + Tambah tugas penambah nyawa</button>
- <div class="sub l" style="margin:14px 0 6px;font-size:14px">${L.length} soal${bs&&L.length?" · tiap soal bernilai "+(+(100/TT).toFixed(2))+" poin":""}${m.jumlah_tampil>0&&m.jumlah_tampil<L.length?" · tiap siswa mendapat "+m.jumlah_tampil+" soal acak":""}. Siswa tidak pernah melihat kunci jawaban.</div>
- ${L.map((s,n)=>`<div class="it" style="align-items:flex-start"><span class="badge">${n+1}</span><span style="flex:1;font-size:14px">${esc(s.tanya)}<br><small style="opacity:.7">${s.tipe==="isian"?"Isian · jawaban: <b>"+esc(s.a)+"</b>":"Kunci: <b>"+LET[s.kunci]+"</b>"}${bs?"":" · bobot "+s.bobot}</small></span><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><button class="m s" onclick="preview('${id}','${s.id}')">▶</button><button class="m s" onclick="vForm('${id}','${s.id}')">Ubah</button><button class="m s" onclick="delSoal('${s.id}','${id}')">Hapus</button></span></div>`).join("")}
- ${TL.length?`<div class="sub l" style="margin:16px 0 6px;font-size:14px"><b>🎁 Tugas penambah nyawa (${TL.length})</b> · ${m.tugas_aktif?"aktif":"nonaktif"} (atur di ⚙ Atur)</div>`+TL.map(s=>`<div class="it" style="align-items:flex-start"><span class="badge" style="background:#f59e0b">🎁</span><span style="flex:1;font-size:14px">${esc(s.tanya)}<br><small style="opacity:.7">${s.tipe==="isian"?"Isian · jawaban: <b>"+esc(s.a)+"</b>":"Kunci: <b>"+LET[s.kunci]+"</b>"}</small></span><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><button class="m s" onclick="vForm('${id}','${s.id}')">Ubah</button><button class="m s" onclick="delSoal('${s.id}','${id}')">Hapus</button></span></div>`).join(""):""}`);
-});}
-function vForm(mid,sid,untuk){T(async()=>{
+function vForm(mid,sid,untuk,fid){T(async()=>{
  let s={tanya:"",tipe:"pg",a:"",b:"",c:"",d:"",kunci:0,bobot:1,gambar:null,penjelasan:"",untuk:untuk||"asesmen"};
  if(sid){const r=await db.sel("soal","id=eq."+sid);s=r[0];}
  const bs=((await db.sel("mapel","id=eq."+mid))[0]||{}).bobot_sama!==false;
+ const FD=await db.sel("folder_soal","mapel_id=eq."+mid+"&order=created_at"),fsel=(sid?s.folder_id:fid)||"";
  window._img=s.gambar||null;window._kk=s.kunci;
  const isi=s.tipe==="isian",n=isi?"isi":(sid?(s.d?"4":s.c?"3":"2"):"4"),sel=v=>n===v?"selected":"";
  const gp=g=>g?`<img src="${g}" style="max-width:100%;max-height:140px;margin-top:6px;border-radius:8px"> <button class="m s" onclick="noImg()">Hapus gambar</button>`:"";
- overlay(`${hdr(sid?"Ubah soal":"Tambah soal","vSoal('"+mid+"')")}
+ overlay(`${hdr(sid?"Ubah soal":"Tambah soal","vSoal('"+mid+"','"+fsel+"')")}
  <label>Jenis</label><select id="f_u"><option value="asesmen" ${s.untuk!=="tugas"?"selected":""}>Soal asesmen</option><option value="tugas" ${s.untuk==="tugas"?"selected":""}>🎁 Tugas penambah nyawa</option></select>
+ <label>Folder</label><select id="f_f"><option value="">📄 Di luar folder (langsung di mapel)</option>${FD.map(f=>`<option value="${f.id}" ${f.id===fsel?"selected":""}>📂 ${esc(f.nama)}</option>`).join("")}</select>
  <label>Pertanyaan</label><textarea id="f_q" style="min-height:90px">${esc(s.tanya)}</textarea>
  <label>Gambar (opsional)</label><input id="f_g" type="file" accept="image/*" onchange="pickImg(this)"><div id="f_gp">${gp(s.gambar)}</div>
  <label>Tipe soal</label><select id="f_n" onchange="optN()"><option value="4" ${sel("4")}>Pilihan ganda 4 (A, B, C, D)</option><option value="3" ${sel("3")}>Pilihan ganda 3 (A, B, C)</option><option value="2" ${sel("2")}>Benar / Salah</option><option value="isi" ${sel("isi")}>Isian singkat</option></select>
@@ -355,10 +328,10 @@ async function pickImg(el){const f=el.files[0];if(!f)return;try{window._img=awai
 function noImg(){window._img=null;$("f_gp").innerHTML="";$("f_g").value="";}
 function saveSoal(mid,sid){
  const v=k=>$(k).value.trim(),t=$("f_n").value,isi=t==="isi",n=isi?0:+t;
- const r={tanya:v("f_q"),untuk:$("f_u").value,tipe:isi?"isian":"pg",a:isi?v("f_ai"):v("f_a"),b:isi?null:v("f_b"),c:n>=3?v("f_c"):null,d:n>=4?v("f_d"):null,
+ const r={tanya:v("f_q"),untuk:$("f_u").value,folder_id:$("f_f").value||null,tipe:isi?"isian":"pg",a:isi?v("f_ai"):v("f_a"),b:isi?null:v("f_b"),c:n>=3?v("f_c"):null,d:n>=4?v("f_d"):null,
   kunci:isi?0:+$("f_k").value,bobot:Math.max(1,+$("f_w").value||1),gambar:window._img||null,penjelasan:v("f_p")||null};
  if(!r.tanya||!r.a||(!isi&&!r.b)||(n>=3&&!r.c)||(n>=4&&!r.d))return alert("Lengkapi pertanyaan dan jawaban/pilihan.");
- T(async()=>{if(sid)await db.upd("soal","id=eq."+sid,r);else await db.ins("soal",[{...r,mapel_id:mid}]);vSoal(mid);});
+ T(async()=>{if(sid)await db.upd("soal","id=eq."+sid,r);else await db.ins("soal",[{...r,mapel_id:mid}]);vSoal(mid,r.folder_id||"");});
 }
 function preview(mid,sid){ac();T(async()=>{
  const [m]=await db.sel("mapel","id=eq."+mid);
@@ -373,7 +346,7 @@ function preview(mid,sid){ac();T(async()=>{
  pvBanner("👁 Pratinjau: jawaban tidak disimpan","endPV()");$("pvb").style.display="flex";$("ov").style.display="none";load();
 });}
 function endPV(){const m=PV&&PV.mid;PV=null;lock=true;$("pvb").style.display="none";m?vSoal(m):home();}
-function delSoal(sid,id){if(confirm("Hapus soal ini?"))T(async()=>{await db.del("soal","id=eq."+sid);vSoal(id);});}
+function delSoal(sid,id,fid){if(confirm("Hapus soal ini?"))T(async()=>{await db.del("soal","id=eq."+sid);vSoal(id,fid||"");});}
 function parseSoal(txt,keys){
  const lines=txt.replace(/\r/g,"").split("\n").map(l=>l.trim()).filter(Boolean),out=[];
  if(lines.some(l=>l.split("|").length>=5)){
@@ -392,8 +365,9 @@ function parseSoal(txt,keys){
  for(const m of (keys||"").matchAll(/(\d+)\s*[.:)\-=]?\s*([A-Da-d])(?![a-z])/g)){const q=out[+m[1]-1];if(q)q.k=LET.indexOf(m[2].toUpperCase());}
  return out;
 }
-function vImpor(id){
- overlay(`${hdr("Impor soal","vSoal('"+id+"')")}
+function vImpor(id,fid){T(async()=>{
+ const FD=await db.sel("folder_soal","mapel_id=eq."+id+"&order=created_at");
+ overlay(`${hdr("Impor soal","vSoal('"+id+"','"+(fid||"")+"')")}
  <div class="drop" onclick="$('im_f').click()"><div style="font-size:44px">📄</div><b>Unggah berkas soal</b><div class="sub" style="margin:6px 0 0">Word (.docx), PDF, atau <b>foto kertas soal</b>. Teks dibaca otomatis, lalu tinggal diperiksa.</div></div>
  <input id="im_f" type="file" accept=".docx,.pdf,image/*" style="display:none" onchange="X(()=>bacaFile(this))">
  <div id="im_s" class="sub" style="margin-top:8px"></div>
@@ -410,11 +384,12 @@ A. Jakarta
 B. Bandung
 C. Medan
 Kunci: A</pre><div class="sub l">Baris "Pembahasan:" bersifat opsional. Boleh 3 pilihan (A–C) atau 4 pilihan (A–D). Kunci boleh ditulis per soal (Kunci: A) atau di kolom kunci terpisah. Format satu baris juga dibaca: Pertanyaan | A | B | C | D | Kunci. Gambar ditambahkan lewat tombol Ubah pada soal.</div></details>
+ <label>Simpan ke folder</label><select id="im_fd"><option value="">📄 Di luar folder (langsung di mapel)</option>${FD.map(f=>`<option value="${f.id}" ${f.id===(fid||"")?"selected":""}>📂 ${esc(f.nama)}</option>`).join("")}</select>
  <label>Isi soal (hasil baca berkas, atau tempel dan ketik sendiri)</label>
  <textarea id="im_t" style="min-height:240px" placeholder="Hasil baca berkas muncul di sini. Boleh diperbaiki."></textarea>
  <label>Kunci jawaban terpisah (opsional), contoh: 1.B 2.C 3.A</label><input id="im_k" placeholder="1.B 2.C 3.A ...">
  <div class="ctr"><button onclick="periksa('${id}')">🔍 Periksa soal</button></div><div id="im_p"></div>`);
-}
+});}
 async function bacaFile(el){
  const f=el.files[0];if(!f)return;const st=$("im_s"),nm=f.name.toLowerCase();let t="";
  st.textContent="Membaca berkas...";
@@ -431,12 +406,12 @@ async function bacaFile(el){
 }
 function periksa(id){
  const L=parseSoal($("im_t").value,$("im_k").value),ok=L.filter(x=>x.o.length>=2&&x.o.length<=4&&x.k>=0&&x.k<x.o.length);
- window._ok=ok.map(x=>({mapel_id:id,tanya:x.q,a:x.o[0],b:x.o[1],c:x.o[2]||null,d:x.o[3]||null,kunci:x.k,bobot:1,penjelasan:x.p||null}));
+ window._ok=ok.map(x=>({mapel_id:id,tanya:x.q,a:x.o[0],b:x.o[1],c:x.o[2]||null,d:x.o[3]||null,kunci:x.k,bobot:1,penjelasan:x.p||null,folder_id:($("im_fd")&&$("im_fd").value)||null}));
  $("im_p").innerHTML=`<div class="sub l" style="margin-top:10px"><b>${ok.length}</b> soal siap disimpan${L.length-ok.length?`, <b style="color:var(--no)">${L.length-ok.length}</b> perlu diperbaiki`:""}.</div>`+
  L.map((x,n)=>{const g=ok.includes(x);return `<div class="it" style="align-items:flex-start"><span class="badge" style="${g?"":"background:var(--no)"}">${n+1}</span><span style="flex:1;font-size:13px">${esc(x.q)}<br><small>${x.o.map((o,k)=>(k===x.k?"✔ ":"")+LET[k]+". "+esc(o)).join(" · ")}</small>${g?"":`<br><small style="color:var(--no)">${x.o.length<2?"Pilihan kurang":x.k<0?"Kunci belum ada":"Periksa pilihan/kunci"}</small>`}</span></div>`;}).join("")+
  (ok.length?`<div class="ctr"><button onclick="simpanImpor('${id}')">💾 Simpan ${ok.length} soal</button></div>`:"");
 }
-function simpanImpor(id){T(async()=>{await db.ins("soal",window._ok);vSoal(id);});}
+function simpanImpor(id){T(async()=>{await db.ins("soal",window._ok);vSoal(id,(window._ok[0]&&window._ok[0].folder_id)||"");});}
 function vJadwal(id){T(async()=>{
  const [m]=await db.sel("mapel","id=eq."+id);
  overlay(`${hdr("Pengaturan: "+esc(m.nama),"vMapel()")}
@@ -468,7 +443,7 @@ function vToken(id){T(async()=>{
  const [m]=await db.sel("mapel","id=eq."+id),L=await db.sel("token","mapel_id=eq."+id+"&select=kode,pemilik,dipakai"),R=await all("siswa","select=nama&kelas_id=eq."+KL+"&order=nama");
  const has=new Set(L.map(x=>(x.pemilik||"").toLowerCase())),baru=R.filter(x=>!has.has(x.nama.toLowerCase()));
  overlay(`<h1>🎫 ${esc(m.nama)}</h1><div class="sub">${L.length} token · ${L.filter(x=>x.pemilik).length} bernama · ${L.filter(x=>x.dipakai).length} sudah dipakai</div>
- <div class="sub l">Kode token hanya tampil di Kartu token (PDF) pada dasbor.</div>
+ <div class="sub l">Kode token hanya tampil di kartu PDF hasil cetak (tombol di bawah).</div>
  <div class="card"><b style="font-size:14px">👥 Token bernama (per siswa)</b>
  <div class="sub l">Satu token untuk tiap siswa di daftar kelas, dan namanya tercetak di kartu. Token hanya bisa dipakai oleh pemiliknya. ${R.length?`Ada <b>${baru.length}</b> siswa yang belum punya token.`:"Daftar siswa kelas masih kosong. Isi dulu lewat Daftar siswa di dasbor."}</div>
  <button class="m" ${baru.length?"":"disabled"} onclick="mkTokenNama('${id}')">👥 Buat token untuk ${baru.length} siswa</button></div>
@@ -534,10 +509,10 @@ function dash(err){
  <select id="d_m" onchange="DM=this.value;dash()"><option value="">Semua mata pelajaran</option>${DATA.m.map(m=>`<option value="${m.id}" ${DM===m.id?"selected":""}>${esc(m.nama)}</option>`).join("")}</select>
  <select id="d_s" onchange="DS=this.value;tbl()"><option value="">Semua status</option><option value="T" ${DS==="T"?"selected":""}>Tuntas</option><option value="R" ${DS==="R"?"selected":""}>Remedial</option></select>
  <div class="g2"><input id="d_q" placeholder="Cari nama siswa..." value="${esc(DQ)}" oninput="DQ=this.value.toLowerCase();tbl()" style="margin:0"><button class="s" style="margin:0" onclick="adm()">↻ Muat ulang</button></div>
- <button class="s m" onclick="copy(linkSiswa())">🔗 Salin link siswa</button><button class="s m" onclick="kartuPick()">🪪 Kartu token (PDF)</button><button class="s m" onclick="vAnalisis()">📊 Analisis soal</button>
+ <button class="s m" onclick="copy(linkSiswa())">🔗 Salin link siswa</button><button class="s m" onclick="vAnalisis()">📊 Analisis soal</button>
  <button class="m o" onclick="X(expPDF)">Unduh PDF</button><button class="m" onclick="X(expXLS)">Unduh Excel</button><button class="m s" onclick="expCSV()">Unduh CSV</button><button class="m s" onclick="copy(rowsF().filter(x=>x.nilai<kk(x)).map(x=>x.nama).join('\n')||'Tidak ada siswa remedial')">📋 Salin daftar remedial</button><button class="m s" onclick="ulangSemua()">↺ Ulang semua (yang tampil)</button><button class="m s" onclick="remedialOto()">🎯 Remedial otomatis (yang tampil)</button>
  <div id="sm" class="sub l" style="margin-top:8px"></div><div class="tw"><table id="tb"></table></div>
- <label>RESET TOKEN AGAR BISA DIPAKAI ULANG</label><input id="d_r" placeholder="Kode token" style="text-transform:uppercase"><button class="s m" onclick="resetKode()">Reset token</button>
+ 
  <div class="card zona"><b style="letter-spacing:1px;font-size:13px">ZONA HAPUS DATA</b>
  <div class="sub l">Berlaku untuk: <b>${esc(DM?mNama():"semua mapel kelas ini")}</b>. Data yang dihapus tidak dapat dikembalikan.</div>
  <select id="z_op"><option value="nilai">Hapus semua nilai</option><option value="token">Reset semua token (bisa dipakai lagi)</option><option value="soal">Kosongkan semua soal</option><option value="all">Hapus SEMUA (nilai + reset token + kosongkan soal)</option></select>
@@ -763,6 +738,91 @@ function remedialOto(){const R=rowsF().filter(x=>x.nilai<kk(x));
 function remedialSatu(k){
  if(confirm("Buat ulangan remedial untuk siswa ini? Ia hanya mengerjakan soal yang belum benar."))
   T(async()=>{const n=await rpc("buat_remedial",{p_kodes:[k]});alert(n?"Ulangan remedial siap. Siswa bisa membuka lagi dengan token yang sama.":"Tidak ada soal salah, remedial tidak diperlukan.");adm();});}
+/* ===== Folder mapel, tambah soal, salin soal ===== */
+const OPEN=new Set();
+function togFol(id){const b=$("fb_"+id),o=b.style.display==="none";b.style.display=o?"block":"none";$("fi_"+id).textContent=o?"📂":"📁";o?OPEN.add(id):OPEN.delete(id);}
+function allFol(o){document.querySelectorAll("[data-fol]").forEach(c=>{const id=c.dataset.fol;$("fb_"+id).style.display=o?"block":"none";$("fi_"+id).textContent=o?"📂":"📁";o?OPEN.add(id):OPEN.delete(id);});}
+function cariFol(q){q=q.trim().toLowerCase();document.querySelectorAll("[data-fol]").forEach(c=>{c.style.display=!q||c.dataset.n.includes(q)?"":"none";});}
+let FOLD=[];
+const tsT=()=>$("ts_m").value,tsF=()=>$("ts_f").value;
+function tsFolder(){const m=$("ts_m").value;window._tsm=m;
+ $("ts_f").innerHTML='<option value="">📄 Di luar folder (langsung di mapel)</option>'+FOLD.filter(f=>f.mapel_id===m).map(f=>`<option value="${f.id}">📂 ${esc(f.nama)}</option>`).join("");}
+function vMapel(err){T(async()=>{
+ busy("Memuat...");
+ const L=await db.sel("mapel","select=*,soal(count),token(count)&kelas_id=eq."+KL+"&order=created_at");
+ FOLD=L.length?await db.sel("folder_soal","select=*,soal(count)&mapel_id=in.("+L.map(m=>m.id).join(",")+")&order=created_at"):[];
+ overlay(`<h1>Mata pelajaran &amp; soal</h1><div class="sub">Setiap mapel punya soal, token, dan jadwal sendiri.</div>
+ <input id="n_m" placeholder="Nama mata pelajaran baru"><button onclick="addMapel()">+ Tambah mapel</button><div class="err">${esc(err)}</div>
+ ${L.length?`<div class="panel"><b style="font-size:18px">📝 Tambah soal</b>
+  <label>Simpan soal ke folder (mata pelajaran):</label><select id="ts_m" onchange="tsFolder()">${L.map(m=>`<option value="${m.id}" ${m.id===window._tsm?"selected":""}>${esc(m.nama)} (${m.soal[0].count} soal)</option>`).join("")}</select>
+  <label>Sub folder:</label><select id="ts_f"></select>
+  <div class="pb"><button onclick="vForm(tsT(),'','asesmen',tsF())">✏️ Tulis soal</button><button class="s" onclick="vImpor(tsT(),tsF())">📥 Impor dari Word, PDF, foto</button><button class="s" onclick="vSoal(tsT(),tsF())">📋 Lihat daftar soal</button><button class="s" onclick="vSalin(tsT(),tsF())">📚 Salin dari mapel/kelas lain</button></div></div>`:""}
+ ${L.length>1?`<input id="c_m" placeholder="🔎 Cari mata pelajaran..." oninput="cariFol(this.value)" style="margin-top:10px"><div class="ctr"><button class="m s" onclick="allFol(true)">📂 Buka semua</button><button class="m s" onclick="allFol(false)">📁 Tutup semua</button></div>`:""}
+ ${L.map(m=>{const o=OPEN.has(m.id);return `<div class="card fol" data-fol="${m.id}" data-n="${esc(m.nama.toLowerCase())}">
+  <div class="top fh" onclick="togFol('${m.id}')"><b><span id="fi_${m.id}">${o?"📂":"📁"}</span> ${esc(m.nama)} <a style="cursor:pointer;font-size:14px" onclick="event.stopPropagation();vJadwal('${m.id}')">✏️</a></b><span class="pill ${m.aktif?"":"x"}">${m.aktif?"Dibuka":"Ditutup"}</span></div>
+  <div class="sub l">${m.soal[0].count} soal · ${m.token[0].count} token · ❤️ ${m.nyawa>0?m.nyawa+" nyawa":"tanpa batas"}</div>
+  <div id="fb_${m.id}" style="display:${o?"block":"none"}">
+   <div class="sub l">Buka: ${fd(m.buka,"kapan saja")} · Tutup: ${fd(m.tutup,"tidak dibatasi")}</div>
+   ${FOLD.filter(f=>f.mapel_id===m.id).map(f=>`<div class="sf" onclick="vSoal('${m.id}','${f.id}')"><span>📂</span><b>${esc(f.nama)}</b><small>· ${f.soal[0].count} soal${f.aktif?"":" · nonaktif"}</small><span class="op">Buka ›</span></div>`).join("")}
+   <div class="sf nw" onclick="folderBaru('${m.id}')"><span>＋</span><b>Folder baru</b></div>
+   <div class="fg"><button onclick="vSoal('${m.id}')">✏️ Soal</button><button class="s" onclick="preview('${m.id}')">👁 Coba soal</button>
+   <button class="s" onclick="vJadwal('${m.id}')">⚙ Atur</button><button class="s" onclick="vHasil('${m.id}')">📊 Hasil</button>
+   <button style="grid-column:1/-1" onclick="vToken('${m.id}')">🎫 Token, cetak &amp; hapus</button>
+   <button class="s" style="grid-column:1/-1" onclick="hapus('${m.id}')">🗑️ Hapus mata pelajaran</button></div>
+  </div></div>`;}).join("")}
+ <div class="ctr"><button class="s" onclick="adm()">← Dasbor</button></div>`);
+ if(L.length)tsFolder();
+});}
+function folderBaru(mid){const n=prompt("Nama folder baru:");if(!n||!n.trim())return;T(async()=>{await db.ins("folder_soal",[{mapel_id:mid,nama:n.trim()}]);OPEN.add(mid);vMapel();});}
+function simpanFolder(mid,fid){const n=$("fo_n").value.trim();if(!n)return alert("Nama folder tidak boleh kosong.");
+ T(async()=>{await db.upd("folder_soal","id=eq."+fid,{nama:n,aktif:$("fo_a").value==="true"});vSoal(mid,fid);});}
+function hapusFolder(mid,fid){if(confirm("Hapus folder ini? Soal di dalamnya tidak dihapus, hanya dipindah ke luar folder."))T(async()=>{await db.del("folder_soal","id=eq."+fid);OPEN.add(mid);vMapel();});}
+function vSoal(id,fid){T(async()=>{
+ const [m]=await db.sel("mapel","id=eq."+id);
+ const L0=await db.sel("soal","mapel_id=eq."+id+(fid?"&folder_id=eq."+fid:"")+"&order=created_at&select=id,tanya,kunci,bobot,tipe,a,untuk,folder_id");
+ const FL=await db.sel("folder_soal","mapel_id=eq."+id+"&order=created_at"),fn={};FL.forEach(f=>fn[f.id]=f.nama);
+ const F=fid?FL.find(f=>f.id===fid):null,fv=fid||"";
+ const L=L0.filter(x=>x.untuk!=="tugas"),TL=L0.filter(x=>x.untuk==="tugas"),bs=m.bobot_sama!==false,TT=m.jumlah_tampil>0?Math.min(m.jumlah_tampil,L.length):L.length;
+ overlay(`${hdr("Soal: "+esc(m.nama)+(F?" › "+esc(F.nama):""),"vMapel()")}
+ ${F?`<div class="card" style="margin-top:0"><label style="margin-top:0">Nama folder</label><input id="fo_n" value="${esc(F.nama)}"><label>Dipakai di asesmen</label><select id="fo_a"><option value="true" ${F.aktif?"selected":""}>Ya, soal folder ini ikut diujikan</option><option value="false" ${F.aktif?"":"selected"}>Tidak (hanya simpanan)</option></select><button class="m" onclick="simpanFolder('${id}','${fid}')">Simpan folder</button><button class="m s" onclick="hapusFolder('${id}','${fid}')">🗑️ Hapus folder</button></div>`:""}
+ <button onclick="vForm('${id}','','asesmen','${fv}')">+ Tambah soal</button>
+ <button class="s" style="width:100%" onclick="vImpor('${id}','${fv}')">📥 Impor dari berkas Word, PDF, foto</button>
+ <button class="s" style="width:100%" onclick="vSalin('${id}','${fv}')">📚 Salin dari mapel/kelas lain</button>
+ <button class="s" style="width:100%" onclick="preview('${id}')">▶ Coba soal (pratinjau)</button>
+ <button class="s" style="width:100%" onclick="vForm('${id}','','tugas')">🎁 + Tambah tugas penambah nyawa</button>
+ <div class="sub l" style="margin:14px 0 6px;font-size:14px">${L.length} soal${!fid&&bs&&L.length?" · tiap soal bernilai "+(+(100/TT).toFixed(2))+" poin":""}${!fid&&m.jumlah_tampil>0&&m.jumlah_tampil<L.length?" · tiap siswa mendapat "+m.jumlah_tampil+" soal acak":""}. Siswa tidak pernah melihat kunci jawaban.</div>
+ ${L.map((s,n)=>`<div class="it" style="align-items:flex-start"><span class="badge">${n+1}</span><span style="flex:1;font-size:14px">${esc(s.tanya)}<br><small style="opacity:.7">${s.tipe==="isian"?"Isian · jawaban: <b>"+esc(s.a)+"</b>":"Kunci: <b>"+LET[s.kunci]+"</b>"}${bs?"":" · bobot "+s.bobot}${s.folder_id&&!fid?" · 📂 "+esc(fn[s.folder_id]||""):""}</small></span><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><button class="m s" onclick="preview('${id}','${s.id}')">▶</button><button class="m s" onclick="vForm('${id}','${s.id}')">Ubah</button><button class="m s" onclick="delSoal('${s.id}','${id}','${fv}')">Hapus</button></span></div>`).join("")}
+ ${TL.length?`<div class="sub l" style="margin:16px 0 6px;font-size:14px"><b>🎁 Tugas penambah nyawa (${TL.length})</b> · ${m.tugas_aktif?"aktif":"nonaktif"} (atur di ⚙ Atur)</div>`+TL.map(s=>`<div class="it" style="align-items:flex-start"><span class="badge" style="background:#f59e0b">🎁</span><span style="flex:1;font-size:14px">${esc(s.tanya)}<br><small style="opacity:.7">${s.tipe==="isian"?"Isian · jawaban: <b>"+esc(s.a)+"</b>":"Kunci: <b>"+LET[s.kunci]+"</b>"}</small></span><span style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><button class="m s" onclick="vForm('${id}','${s.id}')">Ubah</button><button class="m s" onclick="delSoal('${s.id}','${id}','${fv}')">Hapus</button></span></div>`).join(""):""}`);
+});}
+function vSalin(mid,fid){T(async()=>{
+ const K=await db.sel("kelas","select=id,nama&order=created_at");
+ const mp=(await db.sel("mapel","id=eq."+mid+"&select=nama"))[0]||{},fo=fid?(await db.sel("folder_soal","id=eq."+fid+"&select=nama"))[0]:null;
+ overlay(`${hdr("Salin soal","vMapel()")}
+ <div class="sub">Tujuan: <b>${esc(mp.nama||"")}</b> › ${fo?"📂 "+esc(fo.nama):"di luar folder"}</div>
+ <label>Dari kelas</label><select id="sl_k" onchange="slKelas()">${K.map(k=>`<option value="${k.id}" ${k.id===KL?"selected":""}>${esc(k.nama)}</option>`).join("")}</select>
+ <label>Dari mata pelajaran</label><select id="sl_m" onchange="slMapel()"></select>
+ <label>Dari folder</label><select id="sl_f" onchange="slHitung()"></select>
+ <div class="sub l" id="sl_i"></div>
+ <div class="ctr"><button onclick="slSalin('${mid}','${fid||""}')">📚 Salin soal</button></div>`);
+ slKelas();
+});}
+function slKelas(){T(async()=>{const k=$("sl_k").value,M=await db.sel("mapel","kelas_id=eq."+k+"&select=id,nama&order=created_at");
+ $("sl_m").innerHTML=M.length?M.map(m=>`<option value="${m.id}">${esc(m.nama)}</option>`).join(""):'<option value="">(belum ada mapel)</option>';slMapel();});}
+function slMapel(){T(async()=>{const m=$("sl_m").value;
+ if(!m){$("sl_f").innerHTML="";$("sl_i").textContent="";return;}
+ const F=await db.sel("folder_soal","mapel_id=eq."+m+"&order=created_at");
+ $("sl_f").innerHTML='<option value="*">📚 Semua soal di mapel ini</option><option value="">📄 Hanya yang di luar folder</option>'+F.map(f=>`<option value="${f.id}">📂 ${esc(f.nama)}</option>`).join("");slHitung();});}
+const slQ=()=>{const m=$("sl_m").value,f=$("sl_f").value;return "mapel_id=eq."+m+(f==="*"?"":f===""?"&folder_id=is.null":"&folder_id=eq."+f);};
+function slHitung(){T(async()=>{if(!$("sl_m").value)return;const r=await db.sel("soal",slQ()+"&select=id");$("sl_i").textContent=r.length+" soal akan disalin.";});}
+function slSalin(mid,fid){T(async()=>{
+ if(!$("sl_m").value)return alert("Pilih mata pelajaran sumber.");
+ const R=await db.sel("soal",slQ()+"&select=*&order=created_at");
+ if(!R.length)return alert("Tidak ada soal untuk disalin.");
+ if(!confirm("Salin "+R.length+" soal ke tujuan?"))return;
+ const rows=R.map(({id,created_at,mapel_id,folder_id,...r})=>({...r,mapel_id:mid,folder_id:fid||null}));
+ for(let n=0;n<rows.length;n+=40)await db.ins("soal",rows.slice(n,n+40));
+ alert(R.length+" soal disalin.");vSoal(mid,fid||"");
+});}
 /* ===== Kelas: banyak kelas dengan kode kelas ===== */
 let KL=null,KLO=null;
 const rcode=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x%32]).join("");
