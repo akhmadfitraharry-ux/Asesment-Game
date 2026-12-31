@@ -1,0 +1,38 @@
+# Simpan file ini di repositori GitHub Anda dengan nama lengkap:
+#   .github/workflows/keepalive.yml
+# Tidak perlu mengisi secret. Alamat dan kunci Supabase dibaca otomatis dari config.js di repositori yang sama.
+# Fungsinya: menyentuh database Supabase setiap hari supaya proyek gratis tidak dijeda (paused) karena tidak aktif.
+name: Jaga Supabase tetap aktif
+
+on:
+  schedule:
+    - cron: "17 3 * * *"      # tiap hari sekitar pukul 10.17 WIB
+  workflow_dispatch:          # agar bisa dijalankan manual dari tab Actions
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil isi repositori
+        uses: actions/checkout@v4
+
+      - name: Sentuh Supabase
+        run: |
+          F=$(find . -name config.js -not -path "./node_modules/*" | head -1)
+          if [ -z "$F" ]; then echo "config.js tidak ditemukan"; exit 1; fi
+          URL=$(grep -oP 'URL:\s*"\K[^"]+' "$F")
+          KEY=$(grep -oP 'KEY:\s*"\K[^"]+' "$F")
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "URL/KEY di config.js kosong"; exit 1; fi
+          echo "Menyentuh: $URL"
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$URL/rest/v1/rpc/catat_keluar" \
+              -H "apikey: $KEY" -H "Content-Type: application/json" -d '{"p_kode":"PING"}')
+            echo "Percobaan $i: HTTP $code"
+            if [ "$code" = "200" ] || [ "$code" = "204" ]; then echo "Supabase aktif."; exit 0; fi
+            sleep 30
+          done
+          echo "Gagal menghubungi Supabase. Jika proyek sedang dijeda, buka dashboard Supabase lalu klik Restore."
+          exit 1
