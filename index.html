@@ -136,9 +136,9 @@ async function loadKelas(){
  catch(e){ROSTERS[k]=[];inf.style.color="var(--no)";inf.textContent="❌ "+e.message;}
  const nw=$("nmw");if(nw&&$("t_c")&&$("t_c").value.trim().toUpperCase()===k)nw.innerHTML=nameField();
 }
-async function mulai(){
+async function mulai(cred){
  ac();
- const kelas=($("t_c").value||"").trim().toUpperCase(),kode=$("t_k").value.trim().toUpperCase(),nama=$("t_n").value.trim();
+ const c0=cred&&cred.kode?cred:{},kelas=c0.kelas||($("t_c").value||"").trim().toUpperCase(),kode=c0.kode||$("t_k").value.trim().toUpperCase(),nama=c0.nama||$("t_n").value.trim();
  LAST={t:kode,n:nama};KODEK=kelas;
  if(!kelas)return home("Isi kode kelas dulu.");
  if(!nama)return home("Pilih atau isi namamu dulu.");
@@ -147,7 +147,7 @@ async function mulai(){
  try{
   const d=await rpc("mulai",{p_kelas:kelas,p_kode:kode,p_nama:nama});
   if(d.galat)return home(d.galat);
-  S={kode,mapel:d.mapel,nama:d.nama};LAST={t:"",n:""};
+  S={kode,mapel:d.mapel,nama:d.nama};LAST={t:"",n:""};CRED={kelas,kode,nama};
   SOAL=d.soal;TOT=SOAL.reduce((a,x)=>a+(x.bobot||1),0)||1;got=0;i=0;correct=0;lives=d.nyawa>0?d.nyawa:Infinity;PV=null;ACT=true;KEL=0;TG=d.tugas||{aktif:false,maks:0,tambah:0,tersedia:0};TEMA=d.tema||"kelas";REM=!!d.remedial;LOST=d.lanjut?(d.salah||0):0;LT=null;
   let fin=false;
   if(d.lanjut){const sd=new Set(d.sudah);i=SOAL.findIndex(x=>!sd.has(x.id));correct=d.benar;got=d.got;if(d.nyawa>0)lives=d.nyawa-d.salah+(TG.tambah||0);fin=i<0||lives<=0;}
@@ -188,10 +188,16 @@ async function finish(){
  busy("Mengirim jawaban...");
  try{r=await rpcR("selesai",{p_kode:S.kode});}catch(e){r=null;}
  const bd=hitungLencana();
- const t=lives<=0?"💔 Nyawa habis!":"🎉 Selesai! Kerja bagus!";
- overlay(`<div class="ctr"><div style="font-size:56px">${lives<=0?"💪":"🏆"}</div><h1>${t}</h1><b>${esc(S.nama)}</b><div class="sub">${esc(S.mapel)}</div>
+ const tuntas=!!(r&&r.tuntas),t=tuntas?"🎉 Selamat!":lives<=0?"💔 Nyawa habis!":"🎉 Selesai! Kerja bagus!";
+ let pesan,aksi="";
+ if(!r)pesan="⚠️ Koneksi bermasalah, jawabanmu belum terkirim. Buka lagi dengan token dan nama yang sama untuk mengirim ulang.";
+ else if(r.tuntas)pesan="🎓 Kamu dinyatakan <b>tuntas</b>. Kamu tidak perlu mengulang.<br>Nilai akan disampaikan oleh gurumu.";
+ else if(r.bisa_remedial){pesan="Kamu belum mencapai batas ketuntasan.<br>Kamu bisa <b>langsung mengerjakan remedial</b> (hanya soal yang belum tepat), tanpa menunggu persetujuan guru.";aksi=`<button style="background:#f97316" onclick="mulai(CRED)">🎯 Kerjakan remedial sekarang</button><br>`;}
+ else pesan="Jawabanmu sudah tersimpan.<br>Nilai akan disampaikan oleh gurumu."+(r.remedial_habis?"<br>Kesempatan remedial sudah habis. Hubungi gurumu.":"");
+ overlay(`<div class="ctr"><div style="font-size:56px">${tuntas||lives>0?"🏆":"💪"}</div><h1>${t}</h1><b>${esc(S.nama)}</b><div class="sub">${esc(S.mapel)}</div>
  ${bd.length?`<div style="margin:8px 0">${bd.map(k=>`<span class="pill" title="${BADGES[k][2]}" style="margin:2px;font-size:13px">${BADGES[k][0]} ${BADGES[k][1]}</span>`).join("")}</div>`:""}
- <p style="font-size:14px">${r?"Jawabanmu sudah tersimpan.<br>Nilai akan disampaikan oleh gurumu.<br><small>Jika ada ulangan remedial, buka lagi dengan token yang sama.</small>":"⚠️ Koneksi bermasalah, jawabanmu belum terkirim. Buka lagi dengan token dan nama yang sama untuk mengirim ulang."}</p>
+ <p style="font-size:14px">${pesan}</p>
+ ${aksi}
  <button onclick="home()">Selesai</button><div class="sub" style="margin-top:12px">Design by Akhmad Fitra Harry, S.Pd</div></div>`);
 }
 function tick(dt){
@@ -434,7 +440,7 @@ function vJadwal(id){T(async()=>{
  <label>⚖️ Bobot soal</label><select id="j_w"><option value="true" ${m.bobot_sama!==false?"selected":""}>Sama rata (otomatis)</option><option value="false" ${m.bobot_sama===false?"selected":""}>Atur per soal</option></select>
  <div class="sub l">Sama rata: semua soal bernilai sama, tidak perlu mengisi bobot satu per satu.</div>
  <label>🎯 KKM (batas nilai tuntas)</label><input id="j_k" type="number" min="0" max="100" value="${m.kkm==null?70:m.kkm}">
- <div class="sub l">Siswa dengan nilai di bawah KKM diberi label Remedial di hasil.</div>
+ <div class="sub l">Nilai <b>di bawah KKM</b>: siswa langsung bisa mengerjakan remedial tanpa persetujuan guru (jumlah kesempatan diatur di bagian Remedial otomatis). Nilai <b>KKM atau lebih</b>: siswa dinyatakan tuntas dan tidak bisa mengulang.</div>
  <div class="ctr"><button onclick="saveJ('${id}')">Simpan</button></div>`);
 });}
 function saveJ(id){const nm=$("j_nm").value.trim();if(!nm)return alert("Nama mapel tidak boleh kosong.");const b=$("j_b").value,t=$("j_t").value,n=Math.max(0,Math.min(9999,parseInt($("j_n").value,10)||0));
@@ -679,7 +685,7 @@ function tawarTugas(){
  <button onclick="window._tbusy=false;bukaTugas('tawar')">📝 Kerjakan tugas</button><br><button class="s m" onclick="$('ov').style.display='none';finish()">Selesai saja</button></div>`);
 }
 /* ===== Keandalan, latihan, tema, lencana, remedial ===== */
-let LT=null,TEMA="kelas",LOST=0,REM=false;
+let LT=null,TEMA="kelas",LOST=0,REM=false,CRED=null;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 function showNet(b){const e=$("net");if(e)e.style.display=b?"block":"none";}
 addEventListener("offline",()=>showNet(true));addEventListener("online",()=>showNet(false));
@@ -760,7 +766,7 @@ function vMapel(err){T(async()=>{
  ${L.length>1?`<input id="c_m" placeholder="🔎 Cari mata pelajaran..." oninput="cariFol(this.value)" style="margin-top:10px"><div class="ctr"><button class="m s" onclick="allFol(true)">📂 Buka semua</button><button class="m s" onclick="allFol(false)">📁 Tutup semua</button></div>`:""}
  ${L.map(m=>{const o=OPEN.has(m.id);return `<div class="card fol" data-fol="${m.id}" data-n="${esc(m.nama.toLowerCase())}">
   <div class="top fh" onclick="togFol('${m.id}')"><b><span id="fi_${m.id}">${o?"📂":"📁"}</span> ${esc(m.nama)} <a style="cursor:pointer;font-size:14px" onclick="event.stopPropagation();vJadwal('${m.id}')">✏️</a></b><span class="pill ${m.aktif?"":"x"}">${m.aktif?"Dibuka":"Ditutup"}</span></div>
-  <div class="sub l">${m.soal[0].count} soal · ${m.token[0].count} token · ❤️ ${m.nyawa>0?m.nyawa+" nyawa":"tanpa batas"}</div>
+  <div class="sub l">${m.soal[0].count} soal · ${m.token[0].count} token · ❤️ ${m.nyawa>0?m.nyawa+" nyawa":"tanpa batas"} · 🎯 KKM ${m.kkm==null?70:m.kkm} <a style="cursor:pointer;text-decoration:underline" onclick="ubahKkm('${m.id}',${m.kkm==null?70:m.kkm})">ubah</a></div>
   <div id="fb_${m.id}" style="display:${o?"block":"none"}">
    <div class="sub l">Buka: ${fd(m.buka,"kapan saja")} · Tutup: ${fd(m.tutup,"tidak dibatasi")}</div>
    ${FOLD.filter(f=>f.mapel_id===m.id).map(f=>`<div class="sf" onclick="vSoal('${m.id}','${f.id}')"><span>📂</span><b>${esc(f.nama)}</b><small>· ${f.soal[0].count} soal${f.aktif?"":" · nonaktif"}</small><span class="op">Buka ›</span></div>`).join("")}
@@ -773,6 +779,7 @@ function vMapel(err){T(async()=>{
  <div class="ctr"><button class="s" onclick="adm()">← Dasbor</button></div>`);
  if(L.length)tsFolder();
 });}
+function ubahKkm(id,k){const v=prompt("KKM baru (0 sampai 100):",k);if(v===null)return;const n=parseInt(v,10);if(isNaN(n)||n<0||n>100)return alert("Isi angka 0 sampai 100.");T(async()=>{await db.upd("mapel","id=eq."+id,{kkm:n});OPEN.add(id);vMapel();});}
 function folderBaru(mid){const n=prompt("Nama folder baru:");if(!n||!n.trim())return;T(async()=>{await db.ins("folder_soal",[{mapel_id:mid,nama:n.trim()}]);OPEN.add(mid);vMapel();});}
 function simpanFolder(mid,fid){const n=$("fo_n").value.trim();if(!n)return alert("Nama folder tidak boleh kosong.");
  T(async()=>{await db.upd("folder_soal","id=eq."+fid,{nama:n,aktif:$("fo_a").value==="true"});vSoal(mid,fid);});}
